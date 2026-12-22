@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080d20">
+  <title>Takım Liderliği Sunumu</title>
+  <style>
+    *{box-sizing:border-box} body{margin:0;background:#080d20;color:#fff;font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+    header{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#101a35;border-bottom:1px solid #25365c}
+    header strong{font-size:15px;font-weight:650}.controls{display:flex;gap:8px;align-items:center}
+    button{border:1px solid #41557e;background:#1b2b50;color:#fff;border-radius:9px;padding:9px 13px;font-size:14px;cursor:pointer}
+    button:disabled{opacity:.35;cursor:not-allowed} #counter{min-width:66px;text-align:center;font-variant-numeric:tabular-nums}
+    main{height:calc(100dvh - 58px);display:flex;align-items:center;justify-content:center;padding:14px}
+    #viewer{width:min(100%,1500px);height:100%;display:flex;align-items:center;justify-content:center}
+    canvas{max-width:100%;max-height:100%;width:auto;height:auto;box-shadow:0 12px 45px #0009;background:#fff}
+    @media(max-width:600px){header{padding:0 8px}header strong{font-size:12px}.controls{gap:4px}button{padding:8px 9px;font-size:12px}main{padding:6px}}
+  </style>
+</head>
+<body>
+<header>
+  <strong>Takım Liderliği Sunumu</strong>
+  <div class="controls">
+    <button id="prev" aria-label="Önceki slayt">‹ Geri</button>
+    <span id="counter">1 / 7</span>
+    <button id="next" aria-label="Sonraki slayt">İleri ›</button>
+    <button id="full" aria-label="Tam ekran">⛶</button>
+  </div>
+</header>
+<main><div id="viewer"><canvas id="page"></canvas></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  const canvas=document.getElementById("page"),ctx=canvas.getContext("2d");
+  let pdf,current=1,rendering=false,pending=false;
+  async function draw(){
+    if(rendering){pending=true;return} rendering=true;
+    const page=await pdf.getPage(current);
+    const box=document.getElementById("viewer").getBoundingClientRect();
+    const base=page.getViewport({scale:1});
+    const scale=Math.min((box.width-4)/base.width,(box.height-4)/base.height,2.5);
+    const viewport=page.getViewport({scale:scale*devicePixelRatio});
+    canvas.width=viewport.width;canvas.height=viewport.height;
+    canvas.style.width=(viewport.width/devicePixelRatio)+"px";
+    canvas.style.height=(viewport.height/devicePixelRatio)+"px";
+    await page.render({canvasContext:ctx,viewport}).promise;
+    document.getElementById("counter").textContent=current+" / "+pdf.numPages;
+    document.getElementById("prev").disabled=current===1;
+    document.getElementById("next").disabled=current===pdf.numPages;
+    rendering=false;if(pending){pending=false;draw()}
+  }
+  document.getElementById("prev").onclick=()=>{if(current>1){current--;draw()}};
+  document.getElementById("next").onclick=()=>{if(current<pdf.numPages){current++;draw()}};
+  document.getElementById("full").onclick=()=>document.documentElement.requestFullscreen?.();
+  document.addEventListener("keydown",e=>{
+    if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();document.getElementById("next").click()}
+    if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();document.getElementById("prev").click()}
+  });
+  window.addEventListener("resize",draw);
+  pdfjsLib.getDocument("sunum.pdf").promise.then(p=>{pdf=p;draw()});
+</script>
+</body>
+</html>

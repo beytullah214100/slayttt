@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#080d20">
+<title>Takım Liderliği Sunumu</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#080d20;color:#fff;font-family:Arial,system-ui,sans-serif}
+header{height:58px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 14px;background:#101a35;border-bottom:1px solid #26365a}
+header strong{font-size:15px;white-space:nowrap}
+.controls{display:flex;align-items:center;gap:8px}
+button{border:1px solid #41557e;background:#1b2b50;color:white;border-radius:9px;padding:9px 13px;font-size:14px;cursor:pointer}
+button:disabled{opacity:.35}
+#counter{min-width:58px;text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+main{height:calc(100dvh - 58px);width:100%;display:flex;align-items:center;justify-content:center;padding:10px}
+#viewer{width:100%;height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden}
+canvas{display:block;max-width:100%;max-height:100%;object-fit:contain;background:white;box-shadow:0 10px 40px #0008}
+@media(max-width:560px){
+ header{height:54px;padding:0 7px}header strong{font-size:12px}
+ .controls{gap:4px}button{padding:8px 9px;font-size:12px}
+ #counter{min-width:43px;font-size:12px}
+ main{height:calc(100dvh - 54px);padding:4px}
+}
+</style>
+</head>
+<body>
+<header>
+<strong>Takım Liderliği Sunumu</strong>
+<div class="controls">
+<button id="prev" aria-label="Önceki slayt">‹ Geri</button>
+<span id="counter">1 / 7</span>
+<button id="next" aria-label="Sonraki slayt">İleri ›</button>
+<button id="full" aria-label="Tam ekran">⛶</button>
+</div>
+</header>
+<main><div id="viewer"><canvas id="page"></canvas></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+const canvas=document.getElementById("page"),ctx=canvas.getContext("2d");
+let pdf,pageNo=1,rendering=false,queued=false;
+async function renderPage(){
+ if(!pdf)return;
+ if(rendering){queued=true;return}
+ rendering=true;
+ const page=await pdf.getPage(pageNo);
+ const box=document.getElementById("viewer").getBoundingClientRect();
+ const unit=page.getViewport({scale:1});
+ const scale=Math.max(.1,Math.min((box.width-8)/unit.width,(box.height-8)/unit.height));
+ const dpr=Math.min(window.devicePixelRatio||1,2);
+ const vp=page.getViewport({scale:scale*dpr});
+ canvas.width=Math.floor(vp.width);canvas.height=Math.floor(vp.height);
+ canvas.style.width=Math.floor(vp.width/dpr)+"px";
+ canvas.style.height=Math.floor(vp.height/dpr)+"px";
+ await page.render({canvasContext:ctx,viewport:vp}).promise;
+ document.getElementById("counter").textContent=pageNo+" / "+pdf.numPages;
+ document.getElementById("prev").disabled=pageNo===1;
+ document.getElementById("next").disabled=pageNo===pdf.numPages;
+ rendering=false;
+ if(queued){queued=false;renderPage()}
+}
+document.getElementById("prev").onclick=()=>{if(pageNo>1){pageNo--;renderPage()}};
+document.getElementById("next").onclick=()=>{if(pageNo<pdf.numPages){pageNo++;renderPage()}};
+document.getElementById("full").onclick=()=>document.documentElement.requestFullscreen?.();
+document.addEventListener("keydown",e=>{
+ if(["ArrowRight","PageDown"," "].includes(e.key)){e.preventDefault();document.getElementById("next").click()}
+ if(["ArrowLeft","PageUp"].includes(e.key)){e.preventDefault();document.getElementById("prev").click()}
+});
+new ResizeObserver(()=>renderPage()).observe(document.getElementById("viewer"));
+pdfjsLib.getDocument("sunum.pdf").promise.then(p=>{pdf=p;renderPage()});
+</script>
+</body>
+</html>
